@@ -5,11 +5,21 @@ import { AstroError, AstroErrorData } from 'astro/errors'
 import { FastResizeFilter, ResizeFit, Transformer } from '@napi-rs/image'
 import { Effect } from 'effect'
 import { getFileTypeFromBuffer } from '@oxim/utils'
-import { DEFAULT_OUTPUT_FORMAT, SUPPORTED_FORMATS } from './consts'
-import { isSupportedFormat, parseQualityProp } from './utils'
+import { DEFAULT_OUTPUT_FORMAT, INPUT_FORMATS } from './consts'
+import { getSourceFormat, isInputFormat, isSupportedFormat, parseQualityProp } from './utils'
 
 export const OximImageService: LocalImageService<OximImageServiceConfig> = {
   ...baseService,
+  async validateOptions(options, imageConfig, logger) {
+    const validated = await baseService.validateOptions!(options, imageConfig, logger)
+    const sourceFormat = getSourceFormat(validated.src)
+
+    if (sourceFormat && sourceFormat !== 'svg' && !isInputFormat(sourceFormat)) {
+      validated.format = sourceFormat as ImageOutputFormat
+    }
+
+    return validated
+  },
   async transform(inputBuffer, transformOptions, config, logger) {
     const transform = transformOptions as BaseServiceTransform
 
@@ -26,10 +36,10 @@ export const OximImageService: LocalImageService<OximImageServiceConfig> = {
 
     const bufferFormat = imageMeta.ext
 
-    if (!isSupportedFormat(bufferFormat)) {
+    if (!isInputFormat(bufferFormat)) {
       if (transform.format && transform.format !== bufferFormat) {
         logger.warn(
-          `Oxim only processes ${SUPPORTED_FORMATS.join(', ')} images. "${transform.src}" is ${bufferFormat}, passing it through unchanged.`,
+          `Oxim only processes ${INPUT_FORMATS.join(', ')} images. "${transform.src}" is ${bufferFormat}, passing it through unchanged.`,
         )
       }
       return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }

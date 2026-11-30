@@ -32,7 +32,8 @@
     "access": "public"
   },
   "scripts": {
-    "prepublishOnly": "vp run build"
+    "prepublishOnly": "vp run build",
+    "test": "vp test"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
