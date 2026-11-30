@@ -74,25 +74,27 @@ For remote images, Oxim detects GIFs by their file extension. A remote GIF whose
 
 ## Configuration
 
-Set default encoder options through Astro's `image.service.config`
+Pass default encoder options to `Oxim()`
 
 ```ts astro.config.mjs
 import { defineConfig } from 'astro/config'
 import { Oxim } from '@oxim/astro'
 
 export default defineConfig({
-  integrations: [Oxim()],
-  image: {
-    service: {
-      entrypoint: '@oxim/astro/service',
-      config: {
-        webp: { quality: 75 },
-        jpeg: { quality: 80 },
-        avif: { quality: 60, speed: 6 },
-      },
-    },
-  },
+  integrations: [
+    Oxim({
+      webp: { quality: 75 },
+      jpeg: { quality: 80 },
+      avif: { quality: 60, speed: 6 },
+    }),
+  ],
 })
+```
+
+The options are typed as `OximImageServiceConfig`, which you can import to define them separately:
+
+```ts
+import type { OximImageServiceConfig } from '@oxim/astro'
 ```
 
 | Option | Settings                                                                          |
