@@ -5,8 +5,8 @@ import { AstroError, AstroErrorData } from 'astro/errors'
 import { FastResizeFilter, ResizeFit, Transformer } from '@napi-rs/image'
 import { Effect } from 'effect'
 import { getFileTypeFromBuffer } from '@oxim/utils'
-import { DEFAULT_OUTPUT_FORMAT } from './consts'
-import { parseQualityProp } from './utils'
+import { DEFAULT_OUTPUT_FORMAT, SUPPORTED_FORMATS } from './consts'
+import { isSupportedFormat, parseQualityProp } from './utils'
 
 export const OximImageService: LocalImageService<OximImageServiceConfig> = {
   ...baseService,
@@ -20,62 +20,31 @@ export const OximImageService: LocalImageService<OximImageServiceConfig> = {
       }),
     )
 
-    // What if an svg has percentage size?
     if (!imageMeta) {
       throw new AstroError(AstroErrorData.NoImageMetadata.message(transform.src))
     }
 
-    const { ext: bufferFormat } = imageMeta
-    const outputFormat =
-      transform.format ??
-      (bufferFormat === 'svg'
-        ? 'svg'
-        : bufferFormat === 'gif'
-          ? 'gif'
-          : bufferFormat === 'apng'
-            ? 'apng'
-            : DEFAULT_OUTPUT_FORMAT)
+    const bufferFormat = imageMeta.ext
 
-    // Handle unsupported output format
-    if (outputFormat === 'svg' || outputFormat === 'gif' || outputFormat === 'apng') {
-      if (bufferFormat === 'svg' && outputFormat === 'svg') {
-        return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
+    if (!isSupportedFormat(bufferFormat)) {
+      if (transform.format && transform.format !== bufferFormat) {
+        logger.warn(
+          `Oxim only processes ${SUPPORTED_FORMATS.join(', ')} images. "${transform.src}" is ${bufferFormat}, passing it through unchanged.`,
+        )
       }
+      return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
+    }
 
-      if (bufferFormat === 'gif' && outputFormat === 'gif') {
-        return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
-      }
+    const outputFormat = transform.format ?? DEFAULT_OUTPUT_FORMAT
 
-      if (bufferFormat === 'apng' && outputFormat === 'apng') {
-        return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
-      }
-
+    if (!isSupportedFormat(outputFormat)) {
       logger.warn(
-        `Astro expected an ${outputFormat.toUpperCase()} for "${transform.src}" but the source is ${bufferFormat}. Passing it through as ${bufferFormat} instead.`,
+        `Oxim cannot output ${outputFormat} for "${transform.src}". Passing it through unchanged as ${bufferFormat}.`,
       )
-      return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
+      return { data: inputBuffer, format: bufferFormat }
     }
 
-    // Handle unsupported input format
-    if (bufferFormat === 'gif' || bufferFormat === 'apng') {
-      logger.warn(`We does not support processing ${bufferFormat.toUpperCase()}`)
-      return { data: inputBuffer, format: bufferFormat as ImageOutputFormat }
-    }
-
-    // non-SVG here
-    if (bufferFormat === 'svg' && !config.dangerouslyProcessSVG) {
-      throw new AstroError(
-        `SVG image processing is disabled, but the source for "${transform.src}" is an SVG. Pass it through unchanged by setting \`format="svg"\` on the component, or set \`image.dangerouslyProcessSVG: true\` to rasterize SVG sources.`,
-      )
-    }
-
-    let tx
-
-    if (bufferFormat === 'svg') {
-      tx = Transformer.fromSvg(inputBuffer)
-    } else {
-      tx = new Transformer(inputBuffer)
-    }
+    const tx = new Transformer(inputBuffer)
 
     tx.rotate()
 
@@ -116,36 +85,26 @@ export const OximImageService: LocalImageService<OximImageServiceConfig> = {
       })
     }
 
-    let buffer
-    let quality
+    const serviceConfig = config.service.config
+    let buffer: Buffer
+    let quality: number
 
     switch (outputFormat) {
       case 'png':
-        buffer = await tx.png(config.service.config.png)
+        buffer = await tx.png(serviceConfig.png)
         break
       case 'avif':
-        quality = parseQualityProp(transform.quality, config.service.config.avif?.quality)
-        buffer = await tx.avif(
-          quality != null
-            ? { ...config.service.config.avif, quality: quality }
-            : config.service.config.avif,
-        )
+        quality = parseQualityProp(transform.quality, serviceConfig.avif?.quality)
+        buffer = await tx.avif({ ...serviceConfig.avif, quality })
         break
       case 'jpeg':
       case 'jpg':
-        quality = parseQualityProp(transform.quality, config.service.config.jpeg?.quality)
+        quality = parseQualityProp(transform.quality, serviceConfig.jpeg?.quality)
         buffer = await tx.jpeg(quality)
         break
       case 'webp':
-        quality = parseQualityProp(transform.quality, config.service.config.webp?.quality)
+        quality = parseQualityProp(transform.quality, serviceConfig.webp?.quality)
         buffer = await tx.webp(quality)
-        break
-      case 'tiff':
-      case 'tif':
-        buffer = await tx.tiff()
-        break
-      default:
-        buffer = inputBuffer
         break
     }
 
