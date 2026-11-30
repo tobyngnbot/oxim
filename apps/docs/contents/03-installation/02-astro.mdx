@@ -1,0 +1,105 @@
+---
+title: Astro
+description: Use Oxim as the image service for Astro's Image and Picture components
+---
+
+:::warning
+Oxim does not support 32-bit system.
+:::
+
+`@oxim/astro` replaces Astro's default image service (sharp) with Oxim. Your existing `<Image />` and `<Picture />` components keep working, but images are resized and encoded by [@napi-rs/image](https://image.napi.rs/) instead.
+
+## Installation
+
+```package-install
+@oxim/astro
+```
+
+Then, add the integration to your `astro.config.mjs`
+
+```ts astro.config.mjs
+import { defineConfig } from 'astro/config'
+import { Oxim } from '@oxim/astro'
+
+export default defineConfig({
+  integrations: [Oxim()],
+})
+```
+
+That's it, now you can run `astro build` to see the magic. ✨
+
+## Usage
+
+Use Astro's components as usual. Images are converted to WebP by default.
+
+```astro src/pages/index.astro
+---
+import { Image, Picture } from 'astro:assets'
+import hero from '../assets/hero.png'
+---
+
+<Image src={hero} alt="Hero" width={800} />
+
+<Image src={hero} alt="Hero" width={800} format="avif" quality="high" />
+
+<Picture src={hero} alt="Hero" width={800} formats={['avif', 'webp']} />
+```
+
+| Prop      | Supported values                                                                |
+| --------- | ------------------------------------------------------------------------------- |
+| `format`  | `webp` (default), `avif`, `jpeg`, `jpg`, `png`                                  |
+| `quality` | A number from `0` to `100`, or `low` (25), `mid` (50), `high` (80), `max` (100) |
+| `fit`     | `cover`, `fill`, `inside` (default)                                             |
+
+`quality` applies to `webp`, `avif` and `jpeg`. PNG output is always lossless.
+
+## Supported formats
+
+| Format   | Source           | Output |
+| -------- | ---------------- | ------ |
+| JPEG     | ✅               | ✅     |
+| PNG      | ✅               | ✅     |
+| WebP     | ✅               | ✅     |
+| AVIF     | ✅               | ✅     |
+| TIFF     | ✅               | ❌     |
+| GIF, SVG | Copied unchanged | ❌     |
+
+- GIF and SVG images are copied to the output as-is, keeping their original format. They are not resized or compressed.
+- Requesting an output format that is not supported, such as `format="gif"` for a PNG, copies the source image unchanged and logs a warning.
+- Animated WebP and AVIF images are flattened to their first frame.
+
+:::note
+For remote images, Oxim detects GIFs by their file extension. A remote GIF whose URL has no `.gif` extension may be saved with the wrong extension.
+:::
+
+## Configuration
+
+Set default encoder options through Astro's `image.service.config`
+
+```ts astro.config.mjs
+import { defineConfig } from 'astro/config'
+import { Oxim } from '@oxim/astro'
+
+export default defineConfig({
+  integrations: [Oxim()],
+  image: {
+    service: {
+      entrypoint: '@oxim/astro/service',
+      config: {
+        webp: { quality: 75 },
+        jpeg: { quality: 80 },
+        avif: { quality: 60, speed: 6 },
+      },
+    },
+  },
+})
+```
+
+| Option | Settings                                                                          |
+| ------ | --------------------------------------------------------------------------------- |
+| `webp` | `quality` (default `80`)                                                          |
+| `jpeg` | `quality` (default `80`)                                                          |
+| `avif` | `quality` (default `80`), `alphaQuality`, `speed`, `threads`, `chromaSubsampling` |
+| `png`  | `compressionType`, `filterType`                                                   |
+
+A `quality` prop on a component overrides the configured quality for that image.
