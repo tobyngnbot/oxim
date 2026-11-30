@@ -1,4 +1,5 @@
-import { DEFAULT_QUALITY } from './consts'
+import { DEFAULT_QUALITY, SUPPORTED_FORMATS } from './consts'
+import type { SupportedFormat } from './types'
 
 export const parseQualityProp = (
   input: string | null | undefined,
@@ -25,3 +26,6 @@ export const parseQualityProp = (
     }
   }
 }
+
+export const isSupportedFormat = (format: string | undefined): format is SupportedFormat =>
+  (SUPPORTED_FORMATS as readonly string[]).includes(format ?? '')

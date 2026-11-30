@@ -1,4 +1,5 @@
 import type { AvifConfig, PngEncodeOptions } from '@napi-rs/image'
+import type { SUPPORTED_FORMATS } from './consts'
 
 export type BaseServiceTransform = {
   src: string
@@ -17,3 +18,5 @@ export interface OximImageServiceConfig {
   jpeg?: { quality: number }
   webp?: { quality: number }
 }
+
+export type SupportedFormat = (typeof SUPPORTED_FORMATS)[number]
