@@ -1,4 +1,5 @@
-import { DEFAULT_QUALITY, SUPPORTED_FORMATS } from './consts'
+import { extname } from 'node:path'
+import { DEFAULT_QUALITY, INPUT_FORMATS, SUPPORTED_FORMATS } from './consts'
 import type { SupportedFormat } from './types'
 
 export const parseQualityProp = (
@@ -29,3 +30,14 @@ export const parseQualityProp = (
 
 export const isSupportedFormat = (format: string | undefined): format is SupportedFormat =>
   (SUPPORTED_FORMATS as readonly string[]).includes(format ?? '')
+
+export const isInputFormat = (format: string | undefined) =>
+  (INPUT_FORMATS as readonly string[]).includes(format ?? '')
+
+export const getSourceFormat = (src: unknown) => {
+  if (typeof src === 'string') {
+    if (src.startsWith('data:')) return /^data:image\/([a-z0-9]+)/i.exec(src)?.[1]?.toLowerCase()
+    return extname(new URL(src, 'file:///').pathname).slice(1).toLowerCase() || undefined
+  }
+  return (src as { format?: string } | undefined)?.format
+}
